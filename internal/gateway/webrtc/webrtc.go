@@ -224,7 +224,7 @@ func (t *Transport) listen(db *gorm.DB) error {
 			signature := make([]byte, mldsa87.SignatureSize)
 
 			err = mldsa87.SignTo(
-				&mlDsaPrivateKey,
+				mlDsaPrivateKey,
 				message,
 				nil,
 				true,

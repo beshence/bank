@@ -32,9 +32,9 @@ var (
 	bankID                      string
 	bankIDOnce                  sync.Once
 
-	bankLeafPrivateKey          mldsa87.PrivateKey
+	bankLeafPrivateKey          *mldsa87.PrivateKey
 	bankLeafPrivateKeyErr       error
-	bankLeafPublicKey           mldsa87.PublicKey
+	bankLeafPublicKey           *mldsa87.PublicKey
 	bankLeafKeypairOnce         sync.Once
 	bankLeafPublicKeyBase64     string
 	bankLeafPublicKeyBase64Once sync.Once
@@ -168,9 +168,9 @@ func GetBankID(db *gorm.DB) string {
 	return bankID
 }
 
-func loadOrGenerateBankLeafKeypair(db *gorm.DB) (mldsa87.PrivateKey, mldsa87.PublicKey, error) {
+func loadOrGenerateBankLeafKeypair(db *gorm.DB) (*mldsa87.PrivateKey, *mldsa87.PublicKey, error) {
 	var setting models.Setting
-	var privateKey mldsa87.PrivateKey
+	var privateKey *mldsa87.PrivateKey
 
 	err := db.First(&setting, "key = ?", SettingLeafPrivateKey).Error
 
@@ -178,27 +178,27 @@ func loadOrGenerateBankLeafKeypair(db *gorm.DB) (mldsa87.PrivateKey, mldsa87.Pub
 	case err == nil:
 		raw, err := base64.RawURLEncoding.DecodeString(setting.Value)
 		if err != nil {
-			return mldsa87.PrivateKey{}, mldsa87.PublicKey{}, err
+			return nil, nil, err
 		}
 
-		privateKey = mldsa87.PrivateKey{}
+		privateKey = &mldsa87.PrivateKey{}
 		err = privateKey.UnmarshalBinary(raw)
 
 		if err != nil {
-			return mldsa87.PrivateKey{}, mldsa87.PublicKey{}, err
+			return nil, nil, err
 		}
 		break
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		_, privateKey, err := mldsa87.GenerateKey(rand.Reader)
+		_, privateKey, err = mldsa87.GenerateKey(rand.Reader)
 
 		if err != nil {
-			return mldsa87.PrivateKey{}, mldsa87.PublicKey{}, err
+			return nil, nil, err
 		}
 
 		privateKeyBytes, err := privateKey.MarshalBinary()
 
 		if err != nil {
-			return mldsa87.PrivateKey{}, mldsa87.PublicKey{}, err
+			return nil, nil, err
 		}
 
 		err = db.Create(&models.Setting{
@@ -207,17 +207,17 @@ func loadOrGenerateBankLeafKeypair(db *gorm.DB) (mldsa87.PrivateKey, mldsa87.Pub
 		}).Error
 
 		if err != nil {
-			return mldsa87.PrivateKey{}, mldsa87.PublicKey{}, err
+			return nil, nil, err
 		}
 		break
 	default:
 		if err != nil {
-			return mldsa87.PrivateKey{}, mldsa87.PublicKey{}, err
+			return nil, nil, err
 		}
 		break
 	}
 
-	return privateKey, *(privateKey.Public().(*mldsa87.PublicKey)), nil
+	return privateKey, privateKey.Public().(*mldsa87.PublicKey), nil
 }
 
 func loadOrGenerateBankLeafKeypairOnce(db *gorm.DB) {
@@ -226,17 +226,17 @@ func loadOrGenerateBankLeafKeypairOnce(db *gorm.DB) {
 	})
 }
 
-func GetBankLeafKeypair(db *gorm.DB) (mldsa87.PrivateKey, mldsa87.PublicKey, error) {
+func GetBankLeafKeypair(db *gorm.DB) (*mldsa87.PrivateKey, *mldsa87.PublicKey, error) {
 	loadOrGenerateBankLeafKeypairOnce(db)
 	return bankLeafPrivateKey, bankLeafPublicKey, bankLeafPrivateKeyErr
 }
 
-func GetBankLeafPrivateKey(db *gorm.DB) (mldsa87.PrivateKey, error) {
+func GetBankLeafPrivateKey(db *gorm.DB) (*mldsa87.PrivateKey, error) {
 	loadOrGenerateBankLeafKeypairOnce(db)
 	return bankLeafPrivateKey, bankLeafPrivateKeyErr
 }
 
-func GetBankLeafPublicKey(db *gorm.DB) (mldsa87.PublicKey, error) {
+func GetBankLeafPublicKey(db *gorm.DB) (*mldsa87.PublicKey, error) {
 	loadOrGenerateBankLeafKeypairOnce(db)
 	return bankLeafPublicKey, bankLeafPrivateKeyErr
 }
